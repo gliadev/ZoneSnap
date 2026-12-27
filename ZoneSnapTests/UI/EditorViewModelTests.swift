@@ -114,11 +114,11 @@ struct EditorViewModelTests {
     }
 
     @Test("mover una frontera redimensiona las zonas colindantes")
-    func moveBoundaryResizes() {
+    func moveBoundaryResizes() throws {
         let vm = makeVM()
         vm.selectZone(vm.previewZones[0].id)
         vm.setColumns(2)
-        let boundary = try! #require(vm.boundaries.first)
+        let boundary = try #require(vm.boundaries.first)
         vm.moveBoundary(boundary, to: 200) // x=200 de 1000 → 20%
         #expect(abs(vm.previewZones[0].rect.width - 200) < 1)
     }
@@ -131,7 +131,7 @@ struct EditorViewModelTests {
             Zone(rect: CGRect(x: 500, y: 0, width: 500, height: 800))
         ]
         vm.load(zones)
-        #expect(vm.previewZones.count == 2)
+        #expect(vm.previewZones.map(\.rect) == zones.map(\.rect))
     }
 
     @Test("load con lista vacía deja una sola zona")

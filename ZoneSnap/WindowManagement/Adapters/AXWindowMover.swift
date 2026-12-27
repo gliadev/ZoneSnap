@@ -36,6 +36,11 @@ struct AXWindowMover: WindowMoving {
             throw WindowMoverError.axFailure(.failure)
         }
 
+        // Tamaño → posición → tamaño: macOS recorta cada cambio a la pantalla
+        // actual, así que una ventana grande no llega a su sitio (ni crece lo que
+        // debe en otro monitor) si solo se fija una vez cada atributo.
+        // El primer ajuste es preparatorio: su error no es definitivo.
+        try? set(sizeValue, attribute: kAXSizeAttribute, on: window)
         try set(positionValue, attribute: kAXPositionAttribute, on: window)
         try set(sizeValue, attribute: kAXSizeAttribute, on: window)
     }

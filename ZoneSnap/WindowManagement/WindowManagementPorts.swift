@@ -28,6 +28,21 @@ protocol AccessibilityAuthorizing: Sendable {
     /// estado de confianza tras la llamada.
     @discardableResult
     func requestAccess() -> Bool
+
+    /// Abre Ajustes del Sistema en Privacidad y seguridad > Accesibilidad.
+    func openSettings()
+}
+
+extension AccessibilityAuthorizing {
+    /// Pide el permiso si falta y abre su panel en Ajustes. El diálogo del
+    /// sistema no vuelve a salir una vez descartado, así que sin abrir el panel
+    /// el botón parecería no hacer nada.
+    func requestOrOpenSettings() {
+        if !isTrusted {
+            requestAccess()
+        }
+        openSettings()
+    }
 }
 
 /// Puerto: alta/baja de ZoneSnap como ítem de inicio de sesión (arrancar al

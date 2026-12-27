@@ -10,7 +10,7 @@ import CoreGraphics
 import SwiftUI
 
 /// Muestra el overlay de zonas mientras se arrastra una ventana manteniendo
-/// **⇧⌃ (Shift+Control)**, y al soltar acopla la ventana a la(s) zona(s)
+/// **⇧⌃ (Shift+Control)** o **⇧⌥ (Shift+Option)**, y al soltar acopla la ventana a la(s) zona(s)
 /// resaltada(s) — sobre una línea divisoria se acopla al span de ambas.
 ///
 /// Glue de sistema (monitores globales de `NSEvent` + `NSWindow` overlay +
@@ -19,7 +19,7 @@ import SwiftUI
 @MainActor
 final class DragOverlayController {
     private let app: AppModel
-    private let mover: any WindowMoving
+    private let snapper: WindowSnapper
     private let overlayModel = OverlayModel()
 
     private var overlayWindow: NSWindow?
@@ -28,9 +28,9 @@ final class DragOverlayController {
     private var activeScreen: NSScreen?
     private var isStarted = false
 
-    init(app: AppModel, mover: any WindowMoving) {
+    init(app: AppModel, snapper: WindowSnapper) {
         self.app = app
-        self.mover = mover
+        self.snapper = snapper
     }
 
     /// Instala los monitores globales de ratón (idempotente).
@@ -48,7 +48,8 @@ final class DragOverlayController {
     }
 
     private var triggerActive: Bool {
-        NSEvent.modifierFlags.contains([.shift, .control])
+        let flags = NSEvent.modifierFlags
+        return flags.contains([.shift, .control]) || flags.contains([.shift, .option])
     }
 
     private func handleDrag() {
@@ -57,11 +58,14 @@ final class DragOverlayController {
         let mouse = NSEvent.mouseLocation
         guard
             let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }),
-            let monitorID = Self.monitorID(for: screen)
+            let monitorID = screen.stableMonitorID,
+            let monitor = app.monitors.first(where: { $0.id == monitorID })
         else { hideOverlay(); return }
 
-        let zones = app.savedZones(for: monitorID)
-        guard !zones.isEmpty else { hideOverlay(); return }
+        let saved = app.savedZones(for: monitorID)
+        guard !saved.isEmpty else { hideOverlay(); return }
+        let reference = app.savedLayoutSize(for: monitorID) ?? monitor.resolution
+        let zones = snapper.usableZones(saved, savedOn: reference, for: monitor)
 
         if draggedPID == nil {
             draggedPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
@@ -79,12 +83,16 @@ final class DragOverlayController {
         guard
             let pid = draggedPID,
             let screen = activeScreen,
+            let monitor = app.monitors.first(where: { $0.id == screen.stableMonitorID }),
             let rect = overlayModel.highlightedRect
         else { return }
 
-        let origin = Self.globalTopLeftOrigin(of: screen)
-        let frame = WindowFrameCalculator.globalFrame(localRect: rect, monitorOrigin: origin)
-        try? mover.moveFocusedWindow(ofPID: pid, to: frame)
+        // El window server aún está cerrando su propio arrastre al soltar; si
+        // movemos en el mismo instante puede pisar la posición que fijamos.
+        Task { [snapper] in
+            try? await Task.sleep(for: .milliseconds(80))
+            snapper.snap(usableRect: rect, on: monitor, pid: pid)
+        }
     }
 
     // MARK: - Ventana overlay
@@ -119,21 +127,8 @@ final class DragOverlayController {
 
     // MARK: - Geometría
 
-    private static func monitorID(for screen: NSScreen) -> Monitor.ID? {
-        guard
-            let displayID = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
-        else { return nil }
-        return NSScreenMonitorProvider.stableUUID(for: displayID)
-    }
-
     /// Ratón global (AppKit bottom-left) → punto local del monitor (top-left).
     private static func localPoint(of mouse: CGPoint, in screen: NSScreen) -> CGPoint {
         CGPoint(x: mouse.x - screen.frame.minX, y: screen.frame.maxY - mouse.y)
-    }
-
-    /// Origen top-left global del monitor (para componer el frame de destino).
-    private static func globalTopLeftOrigin(of screen: NSScreen) -> CGPoint {
-        let primaryHeight = (NSScreen.screens.first { $0.frame.origin == .zero } ?? screen).frame.height
-        return CoordinateConverter(primaryHeight: primaryHeight).toTopLeft(screen.frame).origin
     }
 }

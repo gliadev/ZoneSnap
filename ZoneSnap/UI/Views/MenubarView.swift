@@ -12,7 +12,20 @@ struct MenubarView: View {
     @Environment(\.openWindow) private var openWindow
     @Bindable var launchAtLogin: LaunchAtLoginModel
 
+    let permission: PermissionModel
+
     var body: some View {
+        if permission.isTrusted {
+            Label("Accesibilidad: concedida", systemImage: "checkmark.circle")
+        } else {
+            Label("Accesibilidad: falta el permiso", systemImage: "exclamationmark.triangle")
+            Button("Conceder permiso…", systemImage: "lock.open") {
+                permission.requestAccess()
+            }
+        }
+
+        Divider()
+
         Button("Abrir editor", systemImage: "rectangle.split.2x2") {
             openWindow(id: ZoneSnapWindow.editor)
         }
@@ -34,6 +47,16 @@ struct MenubarView: View {
             get: { launchAtLogin.isEnabled },
             set: { launchAtLogin.setEnabled($0) }
         )
+    }
+}
+
+/// Icono de la barra de menús: cambia a aviso mientras falte el permiso.
+struct MenubarIcon: View {
+    let permission: PermissionModel
+
+    var body: some View {
+        Image(systemName: permission.isTrusted ? "rectangle.split.2x2" : "exclamationmark.triangle")
+            .accessibilityLabel(permission.isTrusted ? "ZoneSnap" : "ZoneSnap: falta el permiso de Accesibilidad")
     }
 }
 

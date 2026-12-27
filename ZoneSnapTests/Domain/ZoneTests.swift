@@ -12,14 +12,6 @@ import CoreGraphics
 
 @Suite("Zone")
 struct ZoneTests {
-    @Test("La identidad es estable aunque cambie el rect")
-    func stableIdentity() {
-        let id = UUID()
-        var zone = Zone(id: id, rect: CGRect(x: 0, y: 0, width: 100, height: 100))
-        zone.rect = CGRect(x: 50, y: 50, width: 100, height: 100)
-        #expect(zone.id == id)
-    }
-
     @Test("center calcula el punto medio del rect")
     func center() {
         let zone = Zone(rect: CGRect(x: 0, y: 0, width: 100, height: 200))

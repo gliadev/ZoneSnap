@@ -20,7 +20,7 @@ la partes en columnas o filas **sin romper** el resto del diseño.
 - **Unir:** colapsa una subdivisión para volver a juntar zonas.
 - **Perfiles portables:** guarda distribuciones (p. ej. *dev*, *cine*) y aplícalas en
   cualquier monitor — se adaptan solas a la resolución.
-- **Snapping por arrastre:** mantén **⇧⌃** y arrastra una ventana; aparece el overlay
+- **Snapping por arrastre:** mantén **⇧⌃** o **⇧⌥** y arrastra una ventana; aparece el overlay
   de zonas y al soltar se acopla (incluido *span* sobre dos zonas).
 - **Atajos de teclado:** mueve la ventana activa a una zona o navega entre ellas.
 - **Multi-monitor:** cada monitor guarda su propia distribución.
@@ -57,7 +57,7 @@ la partes en columnas o filas **sin romper** el resto del diseño.
 
 ### Mover ventanas
 - **Botón "Mover ventana activa aquí":** selecciona una zona y pulsa el botón.
-- **Arrastre:** mantén **⇧⌃** mientras arrastras una ventana; suéltala sobre la zona.
+- **Arrastre:** mantén **⇧⌃** o **⇧⌥** mientras arrastras una ventana; suéltala sobre la zona.
 - **Teclado:** ver atajos abajo.
 
 ---
@@ -68,7 +68,7 @@ la partes en columnas o filas **sin romper** el resto del diseño.
 |-------|--------|
 | `⌃⌥1` … `⌃⌥9` | Mueve la ventana activa a la zona N (orden de lectura) |
 | `⌃⌥←` / `⌃⌥→` | Zona anterior / siguiente (con vuelta al principio) |
-| `⇧⌃` + arrastrar ventana | Muestra el overlay de zonas y acopla al soltar |
+| `⇧⌃` o `⇧⌥` + arrastrar ventana | Muestra el overlay de zonas y acopla al soltar |
 
 > Los atajos requieren el permiso de Accesibilidad y se activan al abrir el editor.
 

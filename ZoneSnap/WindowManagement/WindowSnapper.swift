@@ -18,6 +18,14 @@ import Observation
 final class WindowSnapper {
     private let mover: any WindowMoving
     private let authorizer: any AccessibilityAuthorizing
+    private let desktop: any DesktopInspecting
+
+    /// Se llama con cada fallo, para avisar aunque el editor esté cerrado.
+    var onFailure: ((SnapFailure) -> Void)?
+
+    /// Margen (puntos) para dar por buena la posición final: hay apps que ajustan
+    /// el tamaño a su rejilla de caracteres.
+    private static let tolerance: CGFloat = 20
 
     /// PID de la última app activa distinta de ZoneSnap (la que se moverá).
     private(set) var lastActiveOtherPID: pid_t?
@@ -25,9 +33,14 @@ final class WindowSnapper {
     /// Mensaje de estado del último intento, para mostrar en la UI.
     private(set) var statusMessage: String?
 
-    init(mover: any WindowMoving, authorizer: any AccessibilityAuthorizing) {
+    init(
+        mover: any WindowMoving,
+        authorizer: any AccessibilityAuthorizing,
+        desktop: any DesktopInspecting
+    ) {
         self.mover = mover
         self.authorizer = authorizer
+        self.desktop = desktop
     }
 
     /// Observa los cambios de app activa para recordar la última que no es
@@ -45,53 +58,82 @@ final class WindowSnapper {
         }
     }
 
-    /// Mueve la ventana de la última app activa al rect local dado del monitor.
+    /// App cuya ventana hay que mover: la que está delante o, si es ZoneSnap,
+    /// la última activa. Consultar la app frontal cubre el caso de que no haya
+    /// habido ningún cambio de app desde que arrancamos.
+    var targetPID: pid_t? {
+        desktop.frontmostOtherPID ?? lastActiveOtherPID
+    }
+
+    func geometry(for monitor: Monitor) -> ScreenGeometry? {
+        desktop.geometry(for: monitor.id)
+    }
+
+    /// Zonas guardadas ajustadas al área utilizable de la pantalla del monitor,
+    /// en coordenadas locales. Es lo que se dibuja y a donde se mueve.
+    func usableZones(_ zones: [Zone], savedOn reference: CGSize, for monitor: Monitor) -> [Zone] {
+        guard let screen = geometry(for: monitor) else { return zones }
+        return ZoneFrameFitter.fit(zones, from: reference, into: screen.usableLocalRect)
+    }
+
+    /// Mueve la ventana activa a un rect diseñado sobre el monitor completo.
+    func snap(designRect: CGRect, on monitor: Monitor) {
+        guard let screen = geometry(for: monitor) else {
+            report(.monitorNotFound)
+            return
+        }
+        let rect = ZoneFrameFitter.fit(designRect, from: monitor.resolution, into: screen.usableLocalRect)
+        snap(usableRect: rect, on: monitor)
+    }
+
+    /// Mueve la ventana a un rect local ya ajustado al área utilizable.
     /// Pide el permiso de Accesibilidad si falta.
-    func snap(localRect: CGRect, on monitor: Monitor) {
+    func snap(usableRect: CGRect, on monitor: Monitor, pid: pid_t? = nil) {
         guard authorizer.isTrusted else {
-            authorizer.requestAccess()
-            statusMessage = "Concede el permiso de Accesibilidad y vuelve a intentarlo."
+            requestAccessibilityAccess()
+            report(.accessibilityDenied)
             return
         }
-        guard let pid = lastActiveOtherPID else {
-            statusMessage = "Cambia a la ventana que quieras mover y vuelve a intentarlo."
+        guard let pid = pid ?? targetPID else {
+            report(.noTargetWindow)
             return
         }
-        guard let origin = Self.globalTopLeftOrigin(of: monitor) else {
-            statusMessage = "No encuentro ese monitor en pantalla."
+        guard let screen = geometry(for: monitor) else {
+            report(.monitorNotFound)
             return
         }
 
-        let frame = WindowFrameCalculator.globalFrame(localRect: localRect, monitorOrigin: origin)
+        let frame = WindowFrameCalculator.globalFrame(localRect: usableRect, monitorOrigin: screen.globalOrigin)
         do {
             try mover.moveFocusedWindow(ofPID: pid, to: frame)
-            statusMessage = "Ventana movida ✓"
+        } catch WindowMoverError.noFocusedWindow {
+            report(.noTargetWindow)
+            return
         } catch {
-            statusMessage = "No se pudo mover la ventana: \(error)"
+            report(.moveRejected)
+            return
         }
+
+        if let result = try? mover.focusedWindowFrame(ofPID: pid), !Self.matches(result, frame) {
+            report(.sizeRejected)
+            return
+        }
+        statusMessage = "Ventana movida ✓"
     }
 
-    /// Pide el permiso de Accesibilidad (lo usa el tutorial de bienvenida).
+    func report(_ failure: SnapFailure) {
+        statusMessage = failure.message
+        onFailure?(failure)
+    }
+
     func requestAccessibilityAccess() {
-        authorizer.requestAccess()
+        authorizer.requestOrOpenSettings()
     }
 
-    /// Origen top-left global del monitor, buscando su `NSScreen` por display UUID
-    /// y convirtiendo desde coordenadas AppKit (bottom-left).
-    static func globalTopLeftOrigin(of monitor: Monitor) -> CGPoint? {
-        let screens = NSScreen.screens
-        guard let primary = screens.first(where: { $0.frame.origin == .zero }) ?? screens.first else {
-            return nil
-        }
-        let converter = CoordinateConverter(primaryHeight: primary.frame.height)
-        for screen in screens {
-            guard
-                let displayID = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID,
-                let uuid = NSScreenMonitorProvider.stableUUID(for: displayID),
-                uuid == monitor.id
-            else { continue }
-            return converter.toTopLeft(screen.frame).origin
-        }
-        return nil
+    private static func matches(_ result: CGRect, _ requested: CGRect) -> Bool {
+        abs(result.minX - requested.minX) <= tolerance
+            && abs(result.minY - requested.minY) <= tolerance
+            && abs(result.width - requested.width) <= tolerance
+            && abs(result.height - requested.height) <= tolerance
     }
 }

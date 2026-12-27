@@ -63,7 +63,7 @@ extension OnboardingPage {
         OnboardingPage(
             id: 3,
             title: "Mueve ventanas al instante",
-            message: "Acopla la ventana activa con el botón, manteniendo Mayús + Control (⇧⌃) y arrastrando, o por teclado: Control + Opción (⌃⌥) y un número (1–9) o las flechas ← / →.",
+            message: "Acopla la ventana activa con el botón, arrastrando y manteniendo Mayús + Control (⇧⌃) o Mayús + Opción (⇧⌥), o por teclado: Control + Opción (⌃⌥) y un número (1–9) o las flechas ← / →.",
             symbol: "macwindow.on.rectangle",
             kind: .demo(.move)
         ),

@@ -100,13 +100,21 @@ final class KeyboardShortcutController {
     }
 
     private func perform(_ action: ShortcutAction) {
-        let windowFrame = snapper.lastActiveOtherPID.flatMap { try? mover.focusedWindowFrame(ofPID: $0) }
+        let windowFrame = snapper.targetPID.flatMap { try? mover.focusedWindowFrame(ofPID: $0) }
         guard let monitor = targetMonitor(windowFrame: windowFrame) else { return }
-        let zones = app.savedZones(for: monitor.id)
-        guard !zones.isEmpty else { return }
+        let saved = app.savedZones(for: monitor.id)
+        guard !saved.isEmpty else {
+            snapper.report(.noZones)
+            return
+        }
+        let reference = app.savedLayoutSize(for: monitor.id) ?? monitor.resolution
+        let zones = snapper.usableZones(saved, savedOn: reference, for: monitor)
         let current = currentZoneID(windowFrame: windowFrame, in: zones, on: monitor)
-        guard let destination = ZoneNavigator.destination(for: action, in: zones, current: current) else { return }
-        snapper.snap(localRect: destination.rect, on: monitor)
+        guard let destination = ZoneNavigator.destination(for: action, in: zones, current: current) else {
+            if case let .moveToZone(number) = action { snapper.report(.zoneNotFound(number)) }
+            return
+        }
+        snapper.snap(usableRect: destination.rect, on: monitor)
     }
 
     /// Monitor donde está la ventana activa (por su centro); si no se puede
@@ -115,7 +123,7 @@ final class KeyboardShortcutController {
         guard let frame = windowFrame else { return app.selectedMonitor }
         let center = CGPoint(x: frame.midX, y: frame.midY)
         let rects = app.monitors.compactMap { monitor -> (id: Monitor.ID, frame: CGRect)? in
-            guard let origin = WindowSnapper.globalTopLeftOrigin(of: monitor) else { return nil }
+            guard let origin = snapper.geometry(for: monitor)?.globalOrigin else { return nil }
             return (monitor.id, CGRect(origin: origin, size: monitor.resolution))
         }
         if let id = MonitorLocator.monitor(containing: center, in: rects) {
@@ -129,7 +137,7 @@ final class KeyboardShortcutController {
     private func currentZoneID(windowFrame: CGRect?, in zones: [Zone], on monitor: Monitor) -> Zone.ID? {
         guard
             let frame = windowFrame,
-            let origin = WindowSnapper.globalTopLeftOrigin(of: monitor)
+            let origin = snapper.geometry(for: monitor)?.globalOrigin
         else { return nil }
 
         let localCenter = CGPoint(x: frame.midX - origin.x, y: frame.midY - origin.y)

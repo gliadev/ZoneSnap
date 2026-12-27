@@ -5,6 +5,7 @@
 //  WindowManagement — adapter del permiso de Accesibilidad.
 //
 
+import AppKit
 import ApplicationServices
 
 /// Adapter: comprueba y solicita el permiso de Accesibilidad del sistema, que
@@ -22,5 +23,11 @@ struct SystemAccessibilityAuthorizer: AccessibilityAuthorizing {
         let promptKey = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         let options = [promptKey: true] as CFDictionary
         return AXIsProcessTrustedWithOptions(options)
+    }
+
+    func openSettings() {
+        let pane = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+        guard let url = URL(string: pane) else { return }
+        NSWorkspace.shared.open(url)
     }
 }

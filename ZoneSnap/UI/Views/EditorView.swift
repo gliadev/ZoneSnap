@@ -158,7 +158,7 @@ struct EditorView: View {
         let base = editor.hasSelection
             ? "Columnas/Filas subdividen la zona seleccionada · arrastra los separadores para redimensionar · Unir colapsa la división"
             : "Selecciona una zona para subdividirla en columnas/filas"
-        return base + " · ⇧⌃ + arrastrar ventana para acoplar · ⌃⌥1…9 mover a zona · ⌃⌥←/→ navegar zonas"
+        return base + " · ⇧⌃ o ⇧⌥ + arrastrar ventana para acoplar · ⌃⌥1…9 mover a zona · ⌃⌥←/→ navegar zonas"
     }
 
     /// Ajusta el editor al monitor seleccionado y restaura su árbol guardado
@@ -175,7 +175,7 @@ struct EditorView: View {
 
     private func moveWindow() {
         guard let rect = editor.selectionRect, let monitor = app.selectedMonitor else { return }
-        snapper.snap(localRect: rect, on: monitor)
+        snapper.snap(designRect: rect, on: monitor)
     }
 }
 

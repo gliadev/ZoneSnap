@@ -59,6 +59,11 @@ final class AppModel {
         config.monitors.first { $0.monitor.id == monitorID }?.layout
     }
 
+    /// Tamaño del monitor con el que se guardó el layout (referencia de sus zonas).
+    func savedLayoutSize(for monitorID: Monitor.ID) -> CGSize? {
+        config.monitors.first { $0.monitor.id == monitorID }?.monitor.resolution
+    }
+
     /// Árbol de subdivisión guardado para un monitor (modelo del editor BSP).
     func savedTree(for monitorID: Monitor.ID) -> ZoneNode? {
         savedLayout(for: monitorID)?.tree
